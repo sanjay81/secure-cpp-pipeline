@@ -4,7 +4,10 @@ stages:
 validate_environment:
   stage: validate
 
-  image: secure-cpp-build:1.0
+  image:
+    name: secure-cpp-build:1.0
+    pull_policy: if-not-present
+
 
   tags:
     - docker
