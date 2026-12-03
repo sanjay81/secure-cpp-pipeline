@@ -1,0 +1,21 @@
+stage:
+  - validate
+
+validate_enviorment:
+  stage: validate
+  image: secure_cpp_build:1.0
+  tags:
+      - docker
+      - cpp
+      - local
+
+    script:
+        - echo "Running in my Gitlab Runner"
+        - whoami
+        - pwd
+        - uname -a
+        - conan --version
+        - cmake --version
+        - gcc --version
+        - python3 --version
+
