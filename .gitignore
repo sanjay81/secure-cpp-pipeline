@@ -1,3 +1,4 @@
+.conan2/
 *build
 *.vscode
 CMakeUserPresets.json

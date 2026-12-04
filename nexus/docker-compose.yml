@@ -1,0 +1,15 @@
+services:
+  nexus:
+    image: sonatype/nexus3:latest
+    container_name: nexus
+    restart: always
+    ports:
+      - "8081:8081"
+    networks:
+      - cicd-net
+
+volumes:
+  nexus-data:
+networks:
+  cicd-net:
+    external: true
