@@ -1,5 +1,10 @@
 stages:
   - validate
+default:
+  tags:
+    - docker
+    - cpp
+    - local
 
 validate_environment:
   stage: validate
@@ -7,12 +12,6 @@ validate_environment:
   image:
     name: secure-cpp-build:1.0
     pull_policy: if-not-present
-
-
-  tags:
-    - docker
-    - cpp
-    - local
 
   script:
     - echo "Running on my own GitLab Runner"
@@ -24,4 +23,3 @@ validate_environment:
     - cmake --version
     - gcc --version
     - python3 --version
-

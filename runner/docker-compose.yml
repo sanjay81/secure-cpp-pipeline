@@ -1,0 +1,16 @@
+services:
+  gitlab-runner:
+    image: gitlab/gitlab-runner:latest
+    container_name: gitlab-runner
+    restart: always
+    volumes:
+      # Persist runner registration and configuration.
+      - ./config:/etc/gitlab-runner
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    networks:
+      - cicd-net
+networks:
+  cicd-net:
+    external: true
+      
