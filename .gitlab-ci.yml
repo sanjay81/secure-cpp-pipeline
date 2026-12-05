@@ -2,7 +2,7 @@ stages:
   - build
 
 default:
-  tags: [docker, cpp, local]
+  tags: [docker,cpp,local]
   image:
     name: secure-cpp-build:1.0
     pull_policy: if-not-present
