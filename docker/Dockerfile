@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-venv \
     python3-pip \
+    cppcheck \
     && rm -rf /var/lib/apt/lists/*
 
 # Conan in an isolated venv (Ubuntu 24.04 blocks system-wide pip install)
