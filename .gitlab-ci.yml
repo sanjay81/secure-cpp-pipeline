@@ -27,6 +27,25 @@ secret_scan:
     paths:
       - gitleaks-report.json
 
+static_analysis:
+  stage: security
+  image:
+    name: secure-cpp-build:1.2
+    pull_policy: if-not-present
+  script:
+    - >
+      cppcheck --enable=warning,style,performance,portability
+      --std=c++20 --inline-suppr --suppress=missingIncludeSystem
+      --error-exitcode=1 --template=gcc
+      --output-file=cppcheck-report.txt
+      -I include src include
+      || { cat cppcheck-report.txt; exit 1; }
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths:
+      - cppcheck-report.txt
+
 build_and_test:
   stage: build
   parallel:
