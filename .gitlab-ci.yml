@@ -59,7 +59,7 @@ dependency_scan:
     paths:
       - .trivycache/
   script:
-    - trivy fs --scanners vuln --format json --output trivy-deps.json --exit-code 0 --skips-dirs build,.conan2 . 
+    - trivy fs --scanners vuln --format json --output trivy-deps.json --exit-code 0 --skip-dirs build,.conan2 . 
     - trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs build,.conan2 .
   artifacts:
     when: always
