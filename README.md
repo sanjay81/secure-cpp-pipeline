@@ -1,93 +1,77 @@
-# secure-cpp-pipeline
+# Secure C++ Pipeline
 
+A proof of concept for building and checking a small C++20 application with GitLab CI/CD. The pipeline combines dependency management, unit tests, static analysis, secret detection, and dependency vulnerability scanning.
 
+## What it demonstrates
 
-## Getting started
+- C++20 build with CMake and Conan 2
+- Debug and Release jobs run in parallel
+- GoogleTest unit tests and `fmt` dependency
+- Cppcheck static analysis
+- Gitleaks secret scanning
+- Trivy dependency vulnerability scanning
+- A self-hosted GitLab Runner using Docker, with Nexus as a Conan package proxy
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+The app is a small calculator. Its purpose is to make the pipeline easy to follow; the repository is a CI/CD security PoC, not a production application.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Pipeline overview
 
-## Add your files
+The `.gitlab-ci.yml` defines two stages:
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+1. **Security:** Gitleaks scans for secrets, Cppcheck analyzes the C++ source, and Trivy scans dependencies for vulnerabilities.
+2. **Build:** Debug and Release builds run in parallel. Each job installs dependencies with Conan, configures and builds with CMake, then runs tests with CTest.
 
+Security reports and build metadata are saved as short lived GitLab job artifacts. See [the architecture notes](docs/architecture.md) for the self-hosted runner and Nexus flow.
+
+## Requirements
+
+- Git and Docker with Docker Compose
+- CMake 3.23 or newer, Ninja, Python 3, and Conan 2.9.2 for local builds
+- A C++20 compiler
+- For the included build script, an ARMv8 Linux environment and GCC 13 profile
+- For the full pipeline: a GitLab project, a registered Docker GitLab Runner, a `secure-cpp-build:1.0` image, and a reachable Conan repository at Nexus
+
+The runner configuration and Nexus service are optional for local builds, but the current CI configuration expects the self-hosted runner tags `docker`, `cpp`, and `local`, plus the prebuilt job image. CI jobs also need the configured Nexus remote and credentials.
+
+## Build and run locally
+
+The supplied script uses the ARMv8/GCC 13 Conan profile and expects Conan remotes and credentials to be configured. For builds that use Nexus, set `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` in your shell or CI variables; do not put credentials in the repository. `NEXUS_URL` defaults to `http://nexus:8081`.
+
+```bash
+./docker/build.sh Release
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/singhania-group/secure-cpp-pipeline.git
-git branch -M main
-git push -uf origin main
+
+Use `Debug` instead of `Release` to build the debug configuration. The script runs `conan install`, CMake configure/build, and CTest. For a different host architecture or compiler, create an appropriate Conan profile and update `docker/build.sh` to use it.
+
+The executable prints:
+
+```text
+2 + 3 = 5
+10 / 2 = 5
 ```
 
-## Integrate with your tools
+## Repository layout
 
-* [Set up project integrations](https://gitlab.com/singhania-group/secure-cpp-pipeline/-/settings/integrations)
+| Path | Purpose |
+|---|---|
+| `.gitlab-ci.yml` | Security and build pipeline jobs |
+| `src/`, `include/`, `tests/` | Calculator source, public header, and unit tests |
+| `conanfile.py`, `conan.lock` | Conan requirements and resolved dependency versions |
+| `docker/` | Build image and helper scripts |
+| `runner/` | GitLab Runner Docker Compose definition |
+| `nexus/` | Nexus Docker Compose definition |
+| `docs/architecture.md` | Self-hosted CI architecture and security notes |
 
-## Collaborate with your team
+## Security and public repository notes
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+- Store `CONAN_LOGIN_USERNAME` and `CONAN_PASSWORD` as masked, protected GitLab CI/CD variables. Keep runner registration data under `runner/config/`; that directory is ignored by Git.
+- The Runner Compose file mounts the host Docker socket. Treat the runner host as sensitive and use a dedicated machine or project scoped runner.
+- Update the sample runner, Nexus, and build image configuration for your environment. Do not commit credentials, runner tokens, private keys, internal hostnames, or private repository URLs.
+- Review Git history before making a repository public. Removing a secret from the current files does not remove it from earlier commits; rotate any credential that has ever been committed.
+- `build/`, `.vscode/`, local CMake presets, logs, runner configuration, and the Trivy cache are ignored. Check `git status --ignored` before sharing a local checkout.
 
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+This repository is provided as a learning PoC. Review the pipeline, runner permissions, dependency sources, and image tags before using it with production code or infrastructure.
 
 ## License
-For open source projects, say how it is licensed.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+No license is currently included. Add a license file before accepting reuse or contributions under a specific license.
