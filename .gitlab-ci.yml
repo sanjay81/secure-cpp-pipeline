@@ -2,14 +2,15 @@ stages:
   - security
   - build
 
+variables:
+  CONAN_HOME: "$CI_PROJECT_DIR/.conan2"
+  BUILD_IMAGE: "secure-cpp-build:1.2"
+
 default:
   tags: [docker,cpp,local]
   image:
-    name: secure-cpp-build:1.0
+    name: $BUILD_IMAGE
     pull_policy: if-not-present
-
-variables:
-  CONAN_HOME: "$CI_PROJECT_DIR/.conan2"
 
 secret_scan:  
   stage: security
@@ -29,9 +30,6 @@ secret_scan:
 
 static_analysis:
   stage: security
-  image:
-    name: secure-cpp-build:1.2
-    pull_policy: if-not-present
   script:
     - >
       cppcheck --enable=warning,style,performance,portability
@@ -53,7 +51,7 @@ dependency_scan:
     entrypoint: [""]
     pull_policy: if-not-present
   variables:
-    TRIVY_CACHE_DIR: "CI_PROJECT_DIR/.trivycache"
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
   cache:
     key:  trivy-db
     paths:
