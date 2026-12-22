@@ -68,9 +68,6 @@ dependency_scan:
       - trivy-deps.json
 
 
-
-
-
 build_and_test:
   stage: build
   parallel:
