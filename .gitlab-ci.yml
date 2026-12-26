@@ -1,10 +1,13 @@
 stages:
   - security
   - build
+  - release
+  - sign
 
 variables:
   CONAN_HOME: "$CI_PROJECT_DIR/.conan2"
   BUILD_IMAGE: "secure-cpp-build:1.2"
+  COSIGN_IMAGE: "ghcr.io/sigstore/cosign/cosign@sha256:f63619d72bbf4afa42f7b47a501c4f8dc0e03208878e11cf8d367ce918101316"
 
 default:
   tags: [docker,cpp,local]
@@ -85,3 +88,117 @@ build_and_test:
     expire_in: 1 week
     paths:
       - build/${BUILD_TYPE}/secureapp
+
+release_package:
+  stage: release
+  image:
+    name: $BUILD_IMAGE
+    pull_policy: if-not-present
+  dependencies: []
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    # validate releaase version
+    - |
+      VERSION=$(sed -n 's/^project(secureapp VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+      echo "CMake version: ${VERSION}, tag: ${CI_COMMIT_TAG}"
+      if [ "v${VERSION}" != "${CI_COMMIT_TAG}" ]; then
+        echo "ERROR: tag ${CI_COMMIT_TAG} does not match CMake version v${VERSION}"
+        exit 1
+      fi
+    # verify dependency lockfile
+    - test -s conan.lock
+    
+    # build release
+    - conan profile detect --force
+    - ./docker/setup-remotes.sh
+    - ./docker/build.sh Release
+    
+    # Generate release package
+    - cmake --build --preset conan-release --target package
+
+    # Generate abd verify checksum
+    - cd build/Release && sha256sum secureapp-*.tar.gz > SHA256SUMS && cat SHA256SUMS
+
+  artifacts:
+    expire_in: 365 days
+    paths:
+      - build/Release/secureapp-*.tar.gz
+      - build/Release/SHA256SUMS
+      - conan.lock
+
+release_sbom:
+  stage: release
+  image:
+    name: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    entrypoint: [""]
+    pull_policy: if-not-present
+  needs:
+    - job: release_package
+      artifacts: true
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivycache"
+  cache:
+    key: trivy-db
+    paths:
+      - .trivycache/
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    # Task to Generate SBOM
+    - |
+      set -eu
+      cd "$CI_PROJECT_DIR/"
+      echo "verifying release package checksum in subshell"
+      (
+        cd "$CI_PROJECT_DIR/build/Release"
+        sha256sum -c SHA256SUMS
+      )
+      # Return to the project root
+      cd "$CI_PROJECT_DIR"
+      echo "Checking conan lockfile"
+      test -f conan.lock || { echo "ERROR: conan.lock is not committed"; exit 1; }
+
+      # Define absolute SBOM output path
+      SBOM="$CI_PROJECT_DIR/secureapp-${CI_COMMIT_TAG#v}-sbom.cdx.json"
+      echo "Generating CycloneDX SBOM: ${SBOM}"
+
+      trivy fs --format cyclonedx --output "$SBOM" --skip-dirs build,.conan2,.trivycache "$CI_PROJECT_DIR"
+      COUNT=$(grep -o '"purl": *"pkg:conan/[^"]*"' "$SBOM" | sort -u | wc -l | tr -d ' ')
+
+      echo "Conan components found: ${COUNT}"
+      [ "$COUNT" -ge 1 ] || { echo "ERROR: SBOM contains no Conan components"; exit 1; }
+      ls -l "$SBOM"
+  
+  artifacts:
+    expire_in: 365 days
+    paths:
+      - secureapp-*-sbom.cdx.json
+
+release_sign:
+  stage: sign
+  image:
+    name: $COSIGN_IMAGE
+    entrypoint: [""]
+    pull_policy: if-not-present
+  needs: [release_package, release_sbom]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    - |
+      set -eu
+      mkdir -p dist
+      cp build/Release/secureapp-*.tar.gz dist/
+      cp secureapp-*-sbom.cdx.json dist/
+      cd dist
+      sha256sum secureapp-* > SHA256SUMS
+      cat SHA256SUMS
+      [ "$(wc -l < SHA256SUMS)" -eq 2 ] || { echo "ERROR: expected tarball and SBOM"; exit 1; }
+      cosign sign-blob --key env://COSIGN_KEY --bundle SHA256SUMS.bundle --yes SHA256SUMS
+      cosign verify-blob --key "$CI_PROJECT_DIR/release/cosign.pub" --bundle SHA256SUMS.bundle SHA256SUMS
+      ls -l
+
+  artifacts:
+    expire_in: 365 days
+    paths:
+      - dist/
