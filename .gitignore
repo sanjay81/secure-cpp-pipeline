@@ -4,5 +4,8 @@
 CMakeUserPresets.json
 .cache/
 *.log
-runner/config
+gitlab-runner/
+runner/config/
 .trivycache/
+reports/*
+sbom.cdx.json
